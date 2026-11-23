@@ -272,12 +272,32 @@ function duePhrase(days) {
   return `due in ${count} day${count === 1 ? '' : 's'}`
 }
 
+function money(value, currency) {
+  const amount = Number(value) || 0
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency || 'USD',
+    }).format(amount)
+  } catch {
+    return amount.toFixed(2)
+  }
+}
+
 /**
- * Daily fleet reminder. One message per company lists every vehicle whose
- * Zinara licence or scheduled service is inside the five-day warning window.
- * The caller only invokes this after confirming the company has an admin email.
+ * Daily due reminder. One message per company lists every vehicle whose
+ * Zinara licence or scheduled service is inside the warning window, plus
+ * rentals due back soon, overdue, or still unpaid.
  */
-export async function sendFleetReminderMail({ to, company, licenses = [], maintenance = [] }) {
+export async function sendFleetReminderMail({
+  to,
+  company,
+  currency,
+  licenses = [],
+  maintenance = [],
+  rentals = [],
+  balances = [],
+}) {
   const send = transporter()
   if (!send) return false
   const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean)
@@ -286,7 +306,9 @@ export async function sendFleetReminderMail({ to, company, licenses = [], mainte
   const kinds = []
   if (licenses.length) kinds.push('licence')
   if (maintenance.length) kinds.push('maintenance')
-  const subject = `Action needed: ${kinds.join(' and ')} reminder — ${company}`
+  if (rentals.length) kinds.push('rental return')
+  if (balances.length) kinds.push('outstanding balance')
+  const subject = `Action needed: ${kinds.join(', ')} — ${company}`
 
   const licenceLines = licenses.map(
     (car) =>
@@ -296,6 +318,18 @@ export async function sendFleetReminderMail({ to, company, licenses = [], mainte
     (car) =>
       `${car.registration} — ${car.make} ${car.model}: service ${formatDay(car.maintenance_due_on)} (${duePhrase(car.maintenance_days_left)})`,
   )
+  const rentalLines = rentals.map(
+    (rental) =>
+      `${rental.reference} — ${rental.customer_name} (${rental.registration}): return ${formatDay(rental.expected_return_at)} (${duePhrase(rental.days_to_return)})`,
+  )
+  const balanceLines = balances.map(
+    (rental) =>
+      `${rental.reference} — ${rental.customer_name} (${rental.registration}): ${money(rental.balance, currency)} still outstanding`,
+  )
+  const rentalFocus = rentals.length || balances.length
+  const target = rentalFocus
+    ? { href: `${appOrigin()}/app/rentals`, label: 'Open rentals' }
+    : { href: `${appOrigin()}/app/fleet`, label: 'Open fleet' }
 
   const section = (title, lines) =>
     lines.length
@@ -315,32 +349,42 @@ export async function sendFleetReminderMail({ to, company, licenses = [], mainte
       text: [
         `Hello ${company},`,
         '',
-        'The following vehicles need attention:',
+        'The following items need attention:',
         '',
         ...(licenceLines.length ? ['LICENCES', ...licenceLines.map((line) => `- ${line}`), ''] : []),
         ...(maintenanceLines.length
           ? ['MAINTENANCE', ...maintenanceLines.map((line) => `- ${line}`), '']
           : []),
-        `Open the fleet page: ${appOrigin()}/app/fleet`,
+        ...(rentalLines.length
+          ? ['RENTAL RETURNS', ...rentalLines.map((line) => `- ${line}`), '']
+          : []),
+        ...(balanceLines.length
+          ? ['OUTSTANDING BALANCES', ...balanceLines.map((line) => `- ${line}`), '']
+          : []),
+        `${rentalFocus ? 'Open the rentals' : 'Open the fleet'} page: ${target.href}`,
         '',
-        'This reminder is sent once per due date. Update the vehicle record after renewing or servicing it.',
+        'This reminder is sent once per due date or balance. Update the record after renewing, servicing, returning or settling it.',
       ].join('\n'),
       html: layout({
-        preheader: `${kinds.join(' and ')} reminders for ${licenses.length + maintenance.length} vehicle(s).`,
-        heading: 'Fleet reminders',
+        preheader: `${kinds.join(', ')} reminders for ${
+          licenses.length + maintenance.length + rentals.length + balances.length
+        } item(s).`,
+        heading: 'Due-date reminders',
         body: `<p style="margin:0 0 12px;">Hello <strong>${escapeHtml(company)}</strong>,</p>
-               <p style="margin:0;">The following vehicles need attention:</p>
+               <p style="margin:0;">The following items need attention:</p>
                ${section('Licences', licenceLines)}
-               ${section('Scheduled maintenance', maintenanceLines)}`,
-        action: { href: `${appOrigin()}/app/fleet`, label: 'Open fleet' },
-        note: 'This reminder is sent once per due date.',
+               ${section('Scheduled maintenance', maintenanceLines)}
+               ${section('Rental returns', rentalLines)}
+               ${section('Outstanding balances', balanceLines)}`,
+        action: target,
+        note: 'This reminder is sent once per due date or balance.',
         footer:
-          'Update the vehicle record after renewing the licence or completing the service so the next reminder is scheduled correctly.',
+          'Update the vehicle or rental record after renewing the licence, completing the service, closing the rental or settling the balance so the next reminder is scheduled correctly.',
       }),
     })
     return true
   } catch (error) {
-    console.error('[mail] fleet reminder email failed', error?.message)
+    console.error('[mail] reminder email failed', error?.message)
     return false
   }
 }

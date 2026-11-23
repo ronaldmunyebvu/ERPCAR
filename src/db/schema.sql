@@ -285,6 +285,8 @@ ALTER TABLE rentals
 ALTER TABLE rentals ADD COLUMN IF NOT EXISTS fuel_level text
   CHECK (fuel_level IN ('full', 'half', 'empty', 'bars'));
 ALTER TABLE rentals ADD COLUMN IF NOT EXISTS fuel_bars int CHECK (fuel_bars >= 0);
+ALTER TABLE rentals ADD COLUMN IF NOT EXISTS return_reminder_for date;
+ALTER TABLE rentals ADD COLUMN IF NOT EXISTS balance_reminder_for numeric(12,2);
 
 -- AI-assisted handover inspection result. The returned photos are compared with
 -- the pickup photos and the report is stored on the rental so the damage alert

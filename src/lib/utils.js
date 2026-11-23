@@ -205,6 +205,8 @@ export function fuelLevelLabel(level, bars) {
 
 /** Licences at or past this many days left surface on the dashboard. */
 export const LICENSE_WARNING_DAYS = 5
+/** Rental returns enter the reminder window this many days before they are due. */
+export const RENTAL_WARNING_DAYS = 5
 /** A subscription payment restarts the licence window at this many days. */
 export const LICENSE_RENEWAL_DAYS = 90
 export const PAYMENT_METHODS = [
