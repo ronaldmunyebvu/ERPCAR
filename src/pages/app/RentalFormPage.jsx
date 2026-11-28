@@ -32,6 +32,7 @@ import {
 import { CarStatusBadge } from '@/components/domain/Badges'
 import { CustomerFormModal } from '@/components/domain/CustomerForm'
 import { PhotoCapture } from '@/components/domain/PhotoCapture'
+import { photoPayloads } from '@/lib/storage'
 import {
   formatMoney,
   formatNumber,
@@ -292,7 +293,7 @@ export default function RentalFormPage() {
       notes: form.notes,
       ...(!isEdit
         ? {
-            pickup_photos: pickupPhotos,
+            pickup_photos: photoPayloads(pickupPhotos),
             advance_booking: form.advance_booking,
             amount_paid: paidNow,
             payment_method: form.payment_method,

@@ -19,6 +19,7 @@ import {
 } from '@/components/ui'
 import { RentalStatusBadge } from '@/components/domain/Badges'
 import { CustomerFields, validateCustomer } from '@/components/domain/CustomerForm'
+import { PhotoImage } from '@/components/domain/PhotoImage'
 import { formatMoney, formatDate, downloadCsv, toDateInput } from '@/lib/utils'
 
 export default function CustomersPage() {
@@ -57,7 +58,7 @@ export default function CustomersPage() {
   const rows = customers.data || []
 
   const save = async (values) => {
-    const found = validateCustomer(values)
+    const found = validateCustomer(values, { requireDocument: !editing?.id })
     if (Object.keys(found).length > 0) throw new Error('Please correct the highlighted fields.')
 
     setBusy(true)
@@ -302,6 +303,13 @@ function CustomerHistory({ customer, rentals, loading, currency, onClose }) {
             {customer.rentals || 0} rental(s) · {formatMoney(customer.spend || 0, currency)} lifetime
             spend · licence {customer.driver_license || 'not on file'}
           </p>
+          {customer.id_document_key && (
+            <PhotoImage
+              photo={{ object_key: customer.id_document_key }}
+              alt={`${customer.full_name} ID or licence`}
+              className="mt-3 h-24 w-36 rounded-lg border border-ink-200 object-cover"
+            />
+          )}
         </div>
         <div className="flex gap-2">
           <Link to={`/app/rentals/new?customer=${customer.id}`}>
@@ -387,6 +395,8 @@ function CustomerEditor({ open, customer, busy, onClose, onSubmit }) {
       email: customer?.email || '',
       id_number: customer?.id_number || '',
       driver_license: customer?.driver_license || '',
+      id_document_key: customer?.id_document_key || '',
+      id_document_preview_url: '',
       address: customer?.address || '',
       notes: customer?.notes || '',
     })
@@ -397,7 +407,7 @@ function CustomerEditor({ open, customer, busy, onClose, onSubmit }) {
   const submit = async (event) => {
     event.preventDefault()
     setServerError(null)
-    const found = validateCustomer(values)
+    const found = validateCustomer(values, { requireDocument: !customer?.id })
     setErrors(found)
     if (Object.keys(found).length > 0) return
     try {
@@ -430,7 +440,14 @@ function CustomerEditor({ open, customer, busy, onClose, onSubmit }) {
             {serverError}
           </Alert>
         )}
-        <CustomerFields values={values} errors={errors} onChange={setValues} idPrefix="customer" />
+        <CustomerFields
+          values={values}
+          errors={errors}
+          onChange={setValues}
+          idPrefix="customer"
+          customerId={customer?.id || 'new'}
+          requireDocument={!customer?.id}
+        />
       </form>
     </Modal>
   )

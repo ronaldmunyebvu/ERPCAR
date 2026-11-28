@@ -1,6 +1,7 @@
 import { currentSession } from './auth.js'
 import { one, query } from './db.js'
 import { SESSION_COOKIE, fail, json, parseCookies, readBody } from './http.js'
+import { assertObjectKey, presignDownload } from './storage.js'
 
 const PHOTO_SLOTS = [
   { slot: 1, label: 'Front' },
@@ -13,23 +14,25 @@ const PHOTO_SLOTS = [
   { slot: 8, label: 'Front right' },
 ]
 
-function inspectionPhotos(photos) {
+async function inspectionPhotos(photos, session, rentalId) {
   if (!Array.isArray(photos) || photos.length !== PHOTO_SLOTS.length) return null
   const bySlot = new Map()
   for (const photo of photos) {
     const slot = Number(photo?.slot)
-    const dataUrl = String(photo?.data_url || '')
-    if (
-      !Number.isInteger(slot) ||
-      slot < 1 ||
-      slot > PHOTO_SLOTS.length ||
-      bySlot.has(slot) ||
-      !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl) ||
-      dataUrl.length > 600_000
-    ) {
+    if (!Number.isInteger(slot) || slot < 1 || slot > PHOTO_SLOTS.length || bySlot.has(slot)) {
       return null
     }
-    bySlot.set(slot, dataUrl)
+    const dataUrl = String(photo?.data_url || '')
+    const objectKey = String(photo?.object_key || '')
+    let source = ''
+    if (dataUrl && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl) && dataUrl.length <= 600_000) {
+      source = dataUrl
+    } else if (objectKey) {
+      await assertObjectKey(objectKey, session.companyId, { kind: 'rentals', id: rentalId })
+      source = (await presignDownload(objectKey)).url
+    }
+    if (!source) return null
+    bySlot.set(slot, source)
   }
   return bySlot.size === PHOTO_SLOTS.length ? bySlot : null
 }
@@ -121,7 +124,7 @@ export default async function handler(event) {
 
     const rentalId = String(body.rentalId || '')
     if (!/^[0-9a-f-]{36}$/i.test(rentalId)) return fail('Invalid rental.', 400)
-    const returnBySlot = inspectionPhotos(body.returnPhotos)
+    const returnBySlot = await inspectionPhotos(body.returnPhotos, session, rentalId)
     if (!returnBySlot) return fail('Capture all 8 valid return inspection photos first.', 400)
 
     const rental = await one(
@@ -131,12 +134,12 @@ export default async function handler(event) {
     if (!rental) return fail('Rental not found.', 404)
 
     const pickupRows = await query(
-      `SELECT slot, data_url FROM rental_photos
+      `SELECT slot, data_url, object_key FROM rental_photos
        WHERE rental_id = $1 AND company_id = $2 AND phase = 'pickup'
        ORDER BY slot`,
       [rentalId, session.companyId],
     )
-    const pickupBySlot = inspectionPhotos(pickupRows)
+    const pickupBySlot = await inspectionPhotos(pickupRows, session, rentalId)
     if (!pickupBySlot) return fail('A complete set of 8 pickup photos is required for comparison.', 409)
 
     const apiKey = process.env.OPENAI_API_KEY?.trim()

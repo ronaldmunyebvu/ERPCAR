@@ -30,6 +30,7 @@ import dataHandler from './_lib/handler-data.js'
 import healthHandler from './_lib/handler-health.js'
 import inspectionHandler from './_lib/handler-inspection.js'
 import remindersHandler from './_lib/handler-reminders.js'
+import storageHandler from './_lib/handler-storage.js'
 
 // Written to stderr because Vercel surfaces it in the function log. These three
 // markers are diagnostic: they show whether the module finished loading, whether
@@ -59,6 +60,7 @@ const ROUTES = new Map([
   ['/api/health', healthHandler],
   ['/api/inspection', inspectionHandler],
   ['/api/reminders', remindersHandler],
+  ['/api/storage', storageHandler],
 ])
 
 async function dispatch(event) {

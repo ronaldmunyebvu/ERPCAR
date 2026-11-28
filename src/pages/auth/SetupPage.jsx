@@ -18,6 +18,7 @@ import {
   SUPPORT_PHONE_LINKS,
 } from '@/lib/platform'
 import { Button, Field, Input, Textarea, Select, Alert, Card } from '@/components/ui'
+import { ImageUploadField } from '@/components/domain/ImageUploadField'
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'ZAR', 'KES', 'NGN', 'GHS', 'ZMW', 'TZS', 'UGX', 'BWP', 'MWK']
 
@@ -42,6 +43,8 @@ export default function SetupPage() {
     city: '',
     country: '',
     logo_url: '',
+    logo_key: '',
+    logo_preview_url: '',
     currency: 'USD',
   })
   const [owner, setOwner] = useState({ full_name: '', email: '', phone: '' })
@@ -307,7 +310,21 @@ export default function SetupPage() {
                       onChange={(event) => setCompany({ ...company, address: event.target.value })}
                     />
                   </Field>
-                  <Field label="Brand logo URL (optional)" hint="Paste a website or image URL for your rental brand logo.">
+                  <ImageUploadField
+                    label="Brand logo (optional)"
+                    hint="Upload a logo for your rental brand. You can change it later in company settings."
+                    photo={{ object_key: company.logo_key, preview_url: company.logo_preview_url }}
+                    onPhotoChange={({ object_key, preview_url }) =>
+                      setCompany((current) => ({
+                        ...current,
+                        logo_key: object_key,
+                        logo_preview_url: preview_url,
+                      }))
+                    }
+                    kind="companies"
+                    id="new"
+                  />
+                  <Field label="Brand logo URL (optional)" hint="Paste a website or image URL instead of uploading a logo.">
                     <Input
                       type="url"
                       value={company.logo_url}

@@ -17,6 +17,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { PhotoImage } from '@/components/domain/PhotoImage'
 import { cn, initialsOf } from '@/lib/utils'
 import { dataSource } from '@/db'
 import { RoleBadge } from '@/components/domain/Badges'
@@ -57,9 +58,10 @@ function SidebarContent({ onNavigate }) {
   return (
     <div className="flex h-full flex-col bg-ink-950 text-ink-300">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        {company?.logo_url ? (
-          <img
-            src={company.logo_url}
+        {company?.logo_key || company?.logo_url ? (
+          <PhotoImage
+            photo={{ object_key: company?.logo_key }}
+            src={company?.logo_url}
             alt={company.name || 'Company logo'}
             className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
             onError={(event) => {
@@ -178,9 +180,10 @@ export function AppShell({ children }) {
           <div className={cn('h-full transition-[width] duration-200', collapsed && 'w-16')}>
             {collapsed ? (
               <div className="flex h-full flex-col items-center gap-3 bg-ink-950 py-4">
-                {company?.logo_url ? (
-                  <img
-                    src={company.logo_url}
+                {company?.logo_key || company?.logo_url ? (
+                  <PhotoImage
+                    photo={{ object_key: company?.logo_key }}
+                    src={company?.logo_url}
                     alt={company.name || 'Company logo'}
                     className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/10"
                     onError={(event) => {

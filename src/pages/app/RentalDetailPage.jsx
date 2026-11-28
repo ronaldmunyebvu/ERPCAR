@@ -46,6 +46,8 @@ import {
 } from '@/components/ui'
 import { RentalStatusBadge, PaymentMethodBadge, CarStatusBadge } from '@/components/domain/Badges'
 import { PhotoCapture } from '@/components/domain/PhotoCapture'
+import { PhotoImage } from '@/components/domain/PhotoImage'
+import { photoPayloads } from '@/lib/storage'
 import {
   PHOTO_SLOTS,
   compareInspectionPhotos,
@@ -883,7 +885,7 @@ function ReturnModal({ open, onClose, rental, currency, pickupPhotos = [], onSub
         actual_return_at: new Date(values.actual_return_at).toISOString(),
         end_mileage: endMileage,
         notes: values.notes,
-        return_photos: returnPhotos,
+        return_photos: photoPayloads(returnPhotos),
         damage_report: currentReport || null,
         additional_charges: [
           ...values.charges.filter((charge) => charge.label?.trim()),
@@ -1003,6 +1005,7 @@ function ReturnModal({ open, onClose, rental, currency, pickupPhotos = [], onSub
                 : 'Optional documentation. The rental can be closed without photos; AI comparison is unavailable without a complete pickup set.'
             }
             optional={!baselineComplete}
+            rentalId={rental.id}
           />
         </div>
 
@@ -1370,8 +1373,8 @@ function PhotoSet({ title, photos, report, onOpen }) {
               className="group text-left"
             >
               <div className="relative overflow-hidden rounded-lg border border-ink-200">
-                <img
-                  src={photo.data_url}
+                <PhotoImage
+                  photo={photo}
                   alt={`${slot.label} inspection`}
                   className="aspect-4/3 w-full object-cover transition group-hover:scale-[1.02]"
                 />
@@ -1409,8 +1412,8 @@ function PhotoWithOverlays({ photo, regions = [] }) {
     <div className="space-y-3">
       <div className="flex justify-center">
         <div className="relative inline-block overflow-hidden rounded-xl border border-ink-200">
-          <img
-            src={photo.data_url}
+          <PhotoImage
+            photo={photo}
             alt={photo.label || 'Inspection photo'}
             className="max-h-[68vh] max-w-full object-contain"
           />

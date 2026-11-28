@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS companies (
   city                  text,
   country               text,
   logo_url              text,
+  logo_key              text,
   currency              text        NOT NULL DEFAULT 'USD',
   timezone              text        NOT NULL DEFAULT 'UTC',
   members_see_all_rentals     boolean NOT NULL DEFAULT false,
@@ -64,6 +65,7 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS approved_by text;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS rejected_at timestamptz;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS rejection_reason text;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS platform_notes text;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo_key text;
 
 -- Commercial terms captured when the company registers. The super admin
 -- dashboard records payments against these amounts.
@@ -165,6 +167,7 @@ CREATE TABLE IF NOT EXISTS cars (
   -- Odometer reading kept up to date on every completed rental return.
   mileage        int         NOT NULL DEFAULT 0 CHECK (mileage >= 0),
   photo_url      text,
+  photo_key      text,
   notes          text,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now()
@@ -229,6 +232,7 @@ CREATE TABLE IF NOT EXISTS customers (
   email                text,
   id_number            text,
   driver_license       text,
+  id_document_key      text,
   address              text,
   notes                text,
   created_at           timestamptz NOT NULL DEFAULT now(),
@@ -237,6 +241,7 @@ CREATE TABLE IF NOT EXISTS customers (
 
 CREATE INDEX IF NOT EXISTS customers_company_idx ON customers (company_id);
 CREATE INDEX IF NOT EXISTS customers_name_idx   ON customers (lower(full_name));
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS id_document_key text;
 
 -- ----------------------------------------------------------------- rentals
 CREATE TABLE IF NOT EXISTS rentals (
@@ -297,9 +302,9 @@ ALTER TABLE rentals ADD COLUMN IF NOT EXISTS damage_report jsonb;
 
 -- ------------------------------------------------------- rental inspection
 -- Exactly eight handover photos are captured when a vehicle leaves and eight
--- when it comes back. They are stored as compressed data URLs so the same
--- deployment works without a separate object-storage bucket, and the unique
--- key lets a retake replace a single angle without creating duplicates.
+-- when it comes back. Live deployments store an object-storage key; demo data
+-- keeps using compressed data URLs. The unique key lets a retake replace a
+-- single angle without creating duplicates.
 CREATE TABLE IF NOT EXISTS rental_photos (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id  uuid        NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -307,7 +312,8 @@ CREATE TABLE IF NOT EXISTS rental_photos (
   phase       text        NOT NULL CHECK (phase IN ('pickup', 'return')),
   slot        int         NOT NULL CHECK (slot BETWEEN 1 AND 8),
   label       text,
-  data_url    text        NOT NULL,
+  data_url    text,
+  object_key  text,
   width       int,
   height      int,
   captured_at timestamptz NOT NULL DEFAULT now(),
@@ -319,6 +325,10 @@ CREATE INDEX IF NOT EXISTS rental_photos_rental_idx
   ON rental_photos (rental_id, phase, slot);
 CREATE INDEX IF NOT EXISTS rental_photos_company_idx
   ON rental_photos (company_id);
+
+ALTER TABLE rental_photos ADD COLUMN IF NOT EXISTS object_key text;
+ALTER TABLE rental_photos ALTER COLUMN data_url DROP NOT NULL;
+ALTER TABLE cars ADD COLUMN IF NOT EXISTS photo_key text;
 
 -- ---------------------------------------------------------------- payments
 CREATE TABLE IF NOT EXISTS payments (

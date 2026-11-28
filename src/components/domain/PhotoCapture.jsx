@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
 import { Camera, Check, Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui'
+import { isLiveMode } from '@/db'
+import { PhotoImage } from '@/components/domain/PhotoImage'
+import { uploadPhotoBlob } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import {
   PHOTO_SLOTS,
@@ -21,6 +24,7 @@ export function PhotoCapture({
   title,
   description,
   optional = false,
+  rentalId,
   className,
 }) {
   const inputs = useRef({})
@@ -42,7 +46,17 @@ export function PhotoCapture({
     setBusySlot(slot)
     setError(null)
     try {
-      const photo = await prepareInspectionPhoto(file, slot)
+      const prepared = await prepareInspectionPhoto(file, slot)
+      let photo = prepared
+      if (isLiveMode() && prepared.blob) {
+        const objectKey = await uploadPhotoBlob(prepared.blob, {
+          kind: 'rentals',
+          id: rentalId || 'new',
+          slot,
+          contentType: prepared.content_type,
+        })
+        photo = { ...prepared, data_url: '', object_key: objectKey }
+      }
       onChange?.([...photos.filter((item) => Number(item.slot) !== slot), photo])
     } catch (cause) {
       setError(cause.message)
@@ -115,8 +129,8 @@ export function PhotoCapture({
 
               {photo ? (
                 <>
-                  <img
-                    src={photo.data_url}
+                  <PhotoImage
+                    photo={photo}
                     alt={`${photo.label || slot.label} inspection photo`}
                     className="aspect-4/3 w-full object-cover"
                   />

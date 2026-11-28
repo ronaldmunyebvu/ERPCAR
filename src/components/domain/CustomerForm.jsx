@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
 import { Alert, Button, Field, Input, Modal, Textarea } from '@/components/ui'
+import { ImageUploadField } from '@/components/domain/ImageUploadField'
 
 export const EMPTY_CUSTOMER = {
   full_name: '',
@@ -8,16 +9,21 @@ export const EMPTY_CUSTOMER = {
   email: '',
   id_number: '',
   driver_license: '',
+  id_document_key: '',
+  id_document_preview_url: '',
   address: '',
   notes: '',
 }
 
 /** Validates a customer payload; returns `{ field: message }` for invalid entries. */
-export function validateCustomer(values) {
+export function validateCustomer(values, { requireDocument = false } = {}) {
   const errors = {}
   if (!values.full_name?.trim()) errors.full_name = 'Customer name is required.'
   if (!values.phone?.trim() && !values.email?.trim()) {
     errors.phone = 'Provide at least a phone number or an email address.'
+  }
+  if (requireDocument && !values.id_document_key && !values.id_document_preview_url) {
+    errors.id_document = 'Upload a photo of the ID or driver’s licence.'
   }
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
     errors.email = 'Enter a valid email address.'
@@ -28,7 +34,14 @@ export function validateCustomer(values) {
   return errors
 }
 
-export function CustomerFields({ values, errors = {}, onChange, idPrefix = 'customer' }) {
+export function CustomerFields({
+  values,
+  errors = {},
+  onChange,
+  idPrefix = 'customer',
+  customerId,
+  requireDocument = false,
+}) {
   const set = (field) => (event) => onChange({ ...values, [field]: event.target.value })
 
   return (
@@ -78,6 +91,28 @@ export function CustomerFields({ values, errors = {}, onChange, idPrefix = 'cust
           placeholder="DL-88213"
         />
       </Field>
+      <ImageUploadField
+        label="ID / driver's licence photo"
+        hint="Upload a clear photo of an ID document or driver's licence."
+        required={requireDocument}
+        photo={{
+          object_key: values.id_document_key,
+          preview_url: values.id_document_preview_url,
+        }}
+        onPhotoChange={({ object_key, preview_url }) =>
+          onChange({
+            ...values,
+            id_document_key: object_key,
+            id_document_preview_url: preview_url,
+          })
+        }
+        kind="customers"
+        id={customerId || 'new'}
+        className="sm:col-span-2"
+      />
+      {errors.id_document && (
+        <p className="text-xs font-medium text-red-600 sm:col-span-2">{errors.id_document}</p>
+      )}
       <Field label="Address" className="sm:col-span-2">
         <Textarea
           id={`${idPrefix}-address`}
@@ -114,7 +149,7 @@ export function CustomerFormModal({ open, onClose, onSubmit, title = 'Add custom
 
   const submit = async (event) => {
     event.preventDefault()
-    const found = validateCustomer(values)
+    const found = validateCustomer(values, { requireDocument: true })
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
@@ -138,7 +173,14 @@ export function CustomerFormModal({ open, onClose, onSubmit, title = 'Add custom
             {serverError}
           </Alert>
         )}
-        <CustomerFields values={values} errors={errors} onChange={setValues} idPrefix="new-customer" />
+        <CustomerFields
+          values={values}
+          errors={errors}
+          onChange={setValues}
+          idPrefix="new-customer"
+          customerId="new"
+          requireDocument
+        />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={close} disabled={busy}>
             Cancel

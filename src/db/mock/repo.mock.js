@@ -91,16 +91,17 @@ function normalisePhotos(photos, phase, optional = false) {
     }
     seen.add(slot)
     const dataUrl = String(photo?.data_url || '')
-    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl)) {
+    const objectKey = String(photo?.object_key || '')
+    const validDataUrl = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl) && dataUrl.length <= 600_000
+    const validObjectKey = Boolean(objectKey)
+    if (!validDataUrl && !validObjectKey) {
       throw new Error(`Every ${phase} photo must be a valid image.`)
-    }
-    if (dataUrl.length > 600_000) {
-      throw new Error(`One of the ${phase} photos is too large. Retake it and try again.`)
     }
     return {
       slot,
       label: String(photo.label || `Photo ${slot}`).slice(0, 80),
-      data_url: dataUrl,
+      data_url: validDataUrl ? dataUrl : null,
+      object_key: validObjectKey ? objectKey : null,
       width: Number(photo.width) || null,
       height: Number(photo.height) || null,
       captured_at: photo.captured_at || new Date().toISOString(),
@@ -352,6 +353,7 @@ export function createMockRepository() {
             city: company.city || '',
             country: company.country || '',
             logo_url: company.logo_url || '',
+            logo_key: company.logo_key || '',
             currency: company.currency || 'USD',
             updated_at: timestamp,
           })
@@ -371,6 +373,7 @@ export function createMockRepository() {
             city: company.city || '',
             country: company.country || '',
             logo_url: company.logo_url || '',
+            logo_key: company.logo_key || '',
             currency: company.currency || 'USD',
             timezone: company.timezone || 'UTC',
             members_see_all_rentals: false,
@@ -1150,6 +1153,7 @@ export function createMockRepository() {
           status: input.status || 'available',
           mileage: Number(input.mileage) || 0,
           photo_url: input.photo_url || '',
+          photo_key: input.photo_key || '',
           notes: input.notes || '',
           ownership: 'owned',
           owner_first_name: '',
@@ -1343,6 +1347,7 @@ export function createMockRepository() {
           email: input.email || '',
           id_number: input.id_number || '',
           driver_license: input.driver_license || '',
+          id_document_key: input.id_document_key || '',
           address: input.address || '',
           notes: input.notes || '',
           created_at: timestamp,

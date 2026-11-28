@@ -17,6 +17,7 @@ import {
   Spinner,
   Textarea,
 } from '@/components/ui'
+import { ImageUploadField } from '@/components/domain/ImageUploadField'
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'ZAR', 'KES', 'NGN', 'GHS', 'ZMW', 'TZS', 'UGX', 'BWP', 'MWK', 'AUD', 'CAD']
 const TIMEZONES = [
@@ -55,6 +56,8 @@ export default function CompanyPage() {
     city: company?.city || '',
     country: company?.country || '',
     logo_url: company?.logo_url || '',
+    logo_key: company?.logo_key || '',
+    logo_preview_url: '',
     currency: company?.currency || 'USD',
     timezone: company?.timezone || 'UTC',
     members_see_all_rentals: Boolean(company?.members_see_all_rentals),
@@ -150,6 +153,22 @@ export default function CompanyPage() {
               <Field label="Country">
                 <Input value={values.country} onChange={set('country')} />
               </Field>
+              <ImageUploadField
+                label="Brand logo"
+                hint="Upload or replace the logo shown across the app."
+                photo={{ object_key: values.logo_key, preview_url: values.logo_preview_url }}
+                src={values.logo_url}
+                onPhotoChange={({ object_key, preview_url }) =>
+                  setValues((current) => ({
+                    ...current,
+                    logo_key: object_key,
+                    logo_preview_url: preview_url,
+                  }))
+                }
+                kind="companies"
+                id={company.id}
+                className="sm:col-span-2"
+              />
               <Field label="Logo URL" className="sm:col-span-2">
                 <Input value={values.logo_url} onChange={set('logo_url')} placeholder="https://â€¦" />
               </Field>

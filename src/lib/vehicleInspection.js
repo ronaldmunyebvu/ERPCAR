@@ -7,6 +7,8 @@
  * for a person to review before the vehicle is released.
  */
 
+import { photoPayloads } from '@/lib/storage'
+
 export const REQUIRED_PHOTOS = 8
 
 export const PHOTO_SLOTS = [
@@ -23,6 +25,7 @@ export const PHOTO_SLOTS = [
 const MAX_DIMENSION = 960
 const JPEG_QUALITY = 0.68
 const MAX_PHOTO_CHARS = 480_000
+const MAX_PHOTO_BYTES = 700_000
 
 /* ---------------------------------------------------------------- capture */
 
@@ -79,12 +82,25 @@ export async function prepareInspectionPhoto(file, slot) {
   if (dataUrl.length > MAX_PHOTO_CHARS) {
     throw new Error('This photo is still too large. Move closer or reduce the camera resolution.')
   }
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (result) => (result ? resolve(result) : reject(new Error('This photo could not be prepared.'))),
+      'image/jpeg',
+      JPEG_QUALITY,
+    )
+  })
+  if (blob.size > MAX_PHOTO_BYTES) {
+    throw new Error('This photo is still too large. Move closer or reduce the camera resolution.')
+  }
 
   const slotInfo = PHOTO_SLOTS.find((item) => item.slot === Number(slot))
   return {
     slot: Number(slot),
     label: slotInfo?.label || `Photo ${slot}`,
     data_url: dataUrl,
+    preview_url: dataUrl,
+    blob,
+    content_type: 'image/jpeg',
     width: canvas.width,
     height: canvas.height,
     captured_at: new Date().toISOString(),
@@ -98,7 +114,7 @@ export async function compareInspectionPhotos(rentalId, returnPhotos) {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ rentalId, returnPhotos }),
+      body: JSON.stringify({ rentalId, returnPhotos: photoPayloads(returnPhotos) }),
     })
   } catch {
     throw new Error('Could not reach the AI damage check. Connect to the internet and try again.')

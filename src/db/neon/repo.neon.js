@@ -169,6 +169,11 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS license_reminder_for date`)
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_from date`)
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_to date`)
+        await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS photo_key text`)
+        await rows(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo_key text`)
+        await rows(`ALTER TABLE customers ADD COLUMN IF NOT EXISTS id_document_key text`)
+        await rows(`ALTER TABLE rental_photos ADD COLUMN IF NOT EXISTS object_key text`)
+        await rows(`ALTER TABLE rental_photos ALTER COLUMN data_url DROP NOT NULL`)
       })().catch((error) => {
         schemaReady = null
         throw error
@@ -215,16 +220,17 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
       }
       seen.add(slot)
       const dataUrl = String(photo?.data_url || '')
-      if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl)) {
+      const objectKey = String(photo?.object_key || '')
+      const validDataUrl = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl) && dataUrl.length <= 600_000
+      const validObjectKey = /^[0-9a-f-]{36}\/rentals\/[0-9a-f-]{36}\/[^/]+$/i.test(objectKey)
+      if (!validDataUrl && !validObjectKey) {
         throw new Error(`Every ${phase} photo must be a valid image.`)
-      }
-      if (dataUrl.length > 600_000) {
-        throw new Error(`One of the ${phase} photos is too large. Retake it and try again.`)
       }
       return {
         slot,
         label: String(photo.label || `Photo ${slot}`).slice(0, 80),
-        data_url: dataUrl,
+        data_url: validDataUrl ? dataUrl : null,
+        object_key: validObjectKey ? objectKey : null,
         width: Number(photo.width) || null,
         height: Number(photo.height) || null,
         captured_at: photo.captured_at || new Date().toISOString(),
@@ -236,11 +242,12 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
     for (const photo of photos) {
       await rows(
         `INSERT INTO rental_photos
-           (company_id, rental_id, phase, slot, label, data_url, width, height, captured_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           (company_id, rental_id, phase, slot, label, data_url, object_key, width, height, captured_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
          ON CONFLICT (rental_id, phase, slot) DO UPDATE SET
            label = EXCLUDED.label,
            data_url = EXCLUDED.data_url,
+           object_key = EXCLUDED.object_key,
            width = EXCLUDED.width,
            height = EXCLUDED.height,
            captured_at = EXCLUDED.captured_at`,
@@ -251,6 +258,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
           photo.slot,
           photo.label,
           photo.data_url,
+          photo.object_key,
           photo.width,
           photo.height,
           photo.captured_at,
@@ -438,6 +446,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
        * how the setup screen supports "send a new code".
        */
       async requestCompanySetup({ company, owner }) {
+        await ensureSchema()
         const email = String(owner?.email || '').trim().toLowerCase()
         if (!company?.name || !owner?.full_name || !email) {
           throw new Error('Company name, your name and email address are all required.')
@@ -469,7 +478,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
           record = await one(
             `UPDATE companies
                 SET name = $2, email = $3, phone = $4, address = $5, city = $6,
-                    country = $7, logo_url = $8, currency = $9, updated_at = now()
+                    country = $7, logo_url = $8, logo_key = $9, currency = $10, updated_at = now()
               WHERE id = $1 RETURNING *`,
             [
               existingCompany.id,
@@ -480,6 +489,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
               company.city || null,
               company.country || null,
               company.logo_url || null,
+              company.logo_key || null,
               company.currency || 'USD',
             ],
           )
@@ -490,10 +500,10 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
           )
         } else {
           record = await one(
-            `INSERT INTO companies
-               (name, email, phone, address, city, country, logo_url, currency, timezone,
-                approval_status, initial_fee_amount, subscription_amount, subscription_status)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10,$11,'inactive') RETURNING *`,
+             `INSERT INTO companies
+                (name, email, phone, address, city, country, logo_url, logo_key, currency, timezone,
+                 approval_status, initial_fee_amount, subscription_amount, subscription_status)
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$12,'inactive') RETURNING *`,
             [
               company.name,
               company.email || null,
@@ -502,6 +512,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
               company.city || null,
               company.country || null,
               company.logo_url || null,
+              company.logo_key || null,
               company.currency || 'USD',
               company.timezone || 'UTC',
               INITIAL_FEE,
@@ -1170,6 +1181,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
         return one('SELECT * FROM companies WHERE id = $1', [id])
       },
       async update(id, patch, actor) {
+        await ensureSchema()
         const company = await one(
           `UPDATE companies SET
              name = COALESCE($2, name),
@@ -1184,8 +1196,9 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
              members_see_all_rentals = COALESCE($11, members_see_all_rentals),
              members_edit_own_rentals = COALESCE($12, members_edit_own_rentals),
              members_manage_fleet = COALESCE($13, members_manage_fleet),
-             password_reset_enabled = COALESCE($14, password_reset_enabled),
-             updated_at = now()
+              password_reset_enabled = COALESCE($14, password_reset_enabled),
+              logo_key = COALESCE($15, logo_key),
+              updated_at = now()
            WHERE id = $1 RETURNING *`,
           [
             id,
@@ -1200,9 +1213,10 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             patch.timezone ?? null,
             patch.members_see_all_rentals ?? null,
             patch.members_edit_own_rentals ?? null,
-            patch.members_manage_fleet ?? null,
-            patch.password_reset_enabled ?? null,
-          ],
+             patch.members_manage_fleet ?? null,
+             patch.password_reset_enabled ?? null,
+             patch.logo_key ?? null,
+           ],
         )
         await logActivity({
           company_id: id,
@@ -1297,11 +1311,11 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
                              daily_rate, daily_mileage_limit, status, photo_url, notes,
                               ownership, owner_first_name, owner_last_name, company_share_percent,
                               license_valid_from, license_valid_to,
-                              insurance_valid_from, insurance_valid_to,
-                              maintenance_interval_days, maintenance_due_on)
-           VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
-                   $14,$15,$16,$17,$18::date,$19::date,$20::date,$21::date,$22::int,
-                   CASE WHEN $22::int IS NULL THEN NULL ELSE current_date + $22::int END)
+                               insurance_valid_from, insurance_valid_to,
+                               maintenance_interval_days, maintenance_due_on, photo_key)
+            VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
+                    $14,$15,$16,$17,$18::date,$19::date,$20::date,$21::date,$22::int,
+                    CASE WHEN $22::int IS NULL THEN NULL ELSE current_date + $22::int END,$23)
            RETURNING *`,
 
           [
@@ -1327,6 +1341,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             input.insurance_valid_from || null,
             input.insurance_valid_to || null,
             maintenanceDays,
+            input.photo_key || null,
           ],
         )
         await logActivity({
@@ -1410,8 +1425,9 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
              daily_rate = COALESCE($8, daily_rate),
              daily_mileage_limit = COALESCE($9, daily_mileage_limit),
              status = COALESCE($10, status),
-             photo_url = COALESCE($11, photo_url),
-             notes = COALESCE($12, notes),
+              photo_url = COALESCE($11, photo_url),
+              photo_key = COALESCE($22, photo_key),
+              notes = COALESCE($12, notes),
              ownership = $13,
              owner_first_name = $14,
              owner_last_name = $15,
@@ -1454,6 +1470,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             insuranceFrom,
             insuranceTo,
             maintenanceDays,
+            patch.photo_key ?? null,
           ],
         )
         await logActivity({
@@ -1565,13 +1582,14 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
       },
 
       async create(input, actor) {
+        await ensureSchema()
         if (input.id) {
           const existing = await one('SELECT * FROM customers WHERE id = $1', [input.id])
           if (existing) return existing
         }
         const customer = await one(
-          `INSERT INTO customers (id, company_id, full_name, phone, email, id_number, driver_license, address, notes)
-           VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+          `INSERT INTO customers (id, company_id, full_name, phone, email, id_number, driver_license, id_document_key, address, notes)
+           VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
           [
             input.id || null,
             input.company_id,
@@ -1580,6 +1598,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             input.email || null,
             input.id_number || null,
             input.driver_license || null,
+            input.id_document_key || null,
             input.address || null,
             input.notes || null,
           ],
@@ -1596,6 +1615,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
       },
 
       async update(id, patch, actor) {
+        await ensureSchema()
         const customer = await one(
           `UPDATE customers SET
              full_name = COALESCE($2, full_name),
@@ -1604,8 +1624,9 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
              id_number = COALESCE($5, id_number),
              driver_license = COALESCE($6, driver_license),
              address = COALESCE($7, address),
-             notes = COALESCE($8, notes),
-             updated_at = now()
+              notes = COALESCE($8, notes),
+              id_document_key = COALESCE($9, id_document_key),
+              updated_at = now()
            WHERE id = $1 RETURNING *`,
           [
             id,
@@ -1616,6 +1637,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             patch.driver_license ?? null,
             patch.address ?? null,
             patch.notes ?? null,
+            patch.id_document_key ?? null,
           ],
         )
         if (!customer) throw new Error('Customer not found')
@@ -1720,7 +1742,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
       async photos(id, { companyId } = {}) {
         const f = filters().eq('rental_id', id).eq('company_id', companyId)
         return rows(
-          `SELECT id, rental_id, phase, slot, label, data_url, width, height, captured_at
+          `SELECT id, rental_id, phase, slot, label, data_url, object_key, width, height, captured_at
            FROM rental_photos${f.where()}
            ORDER BY CASE phase WHEN 'pickup' THEN 0 ELSE 1 END, slot`,
           f.params,

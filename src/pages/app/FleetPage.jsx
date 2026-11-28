@@ -22,6 +22,10 @@ import {
   Tabs,
 } from '@/components/ui'
 import { CarStatusBadge } from '@/components/domain/Badges'
+import { PhotoImage } from '@/components/domain/PhotoImage'
+import { isLiveMode } from '@/db'
+import { uploadPhotoBlob } from '@/lib/storage'
+import { prepareInspectionPhoto } from '@/lib/vehicleInspection'
 import {
   formatMoney,
   formatDate,
@@ -64,6 +68,8 @@ const EMPTY_CAR = {
   maintenance_interval_days: '',
   status: 'available',
   photo_url: '',
+  photo_key: '',
+  preview_url: '',
   notes: '',
   ownership: 'owned',
   owner_first_name: '',
@@ -438,14 +444,42 @@ function CarFormModal({ open, car, currency, busy, onClose, onSubmit }) {
   const [values, setValues] = useState(EMPTY_CAR)
   const [errors, setErrors] = useState({})
   const [key, setKey] = useState('')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [photoError, setPhotoError] = useState(null)
 
   if (open && key !== (car?.id || 'new')) {
     setKey(car?.id || 'new')
     setValues({ ...EMPTY_CAR, ...car })
     setErrors({})
+    setPhotoError(null)
   }
 
   const set = (field) => (event) => setValues((current) => ({ ...current, [field]: event.target.value }))
+
+  const uploadPhoto = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setUploadingPhoto(true)
+    setPhotoError(null)
+    try {
+      const prepared = await prepareInspectionPhoto(file, 1)
+      if (!isLiveMode()) {
+        setValues((current) => ({ ...current, photo_key: '', preview_url: prepared.data_url }))
+        return
+      }
+      const objectKey = await uploadPhotoBlob(prepared.blob, {
+        kind: 'cars',
+        id: car?.id || 'new',
+        contentType: prepared.content_type,
+      })
+      setValues((current) => ({ ...current, photo_key: objectKey, preview_url: prepared.data_url }))
+    } catch (error) {
+      setPhotoError(error.message)
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
 
   const submit = (event) => {
     event.preventDefault()
@@ -719,11 +753,34 @@ function CarFormModal({ open, car, currency, busy, onClose, onSubmit }) {
           />
         </Field>
         <Field
-          label="Photo URL"
+          label="Vehicle photo"
           className="sm:col-span-2"
-          hint="Paste an image link, or leave blank and add later."
+          hint="Upload a photo, or paste an image link below."
         >
-          <Input value={values.photo_url || ''} onChange={set('photo_url')} placeholder="https://…" />
+          <div className="flex flex-wrap items-center gap-3">
+            <PhotoImage
+              photo={{ object_key: values.photo_key, preview_url: values.preview_url }}
+              src={!values.photo_key && !values.preview_url ? values.photo_url : ''}
+              alt={`${values.make || 'Vehicle'} ${values.model || ''}`.trim()}
+              className="h-20 w-28 rounded-lg border border-ink-200 bg-ink-50 object-cover"
+            />
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={uploadingPhoto}
+              onChange={uploadPhoto}
+              className="text-xs text-ink-600"
+            />
+            {uploadingPhoto && <Spinner className="h-4 w-4" />}
+          </div>
+          {photoError && <p className="mt-1 text-xs font-medium text-red-600">{photoError}</p>}
+          <Input
+            className="mt-2"
+            value={values.photo_url || ''}
+            onChange={set('photo_url')}
+            placeholder="https://…"
+          />
         </Field>
         <Field label="Notes" className="sm:col-span-2">
           <Input value={values.notes || ''} onChange={set('notes')} />
