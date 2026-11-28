@@ -347,6 +347,9 @@ export function buildRentalAgreementPdf(rental, company, currency = 'USD') {
   const total = Number(rental?.computed_total ?? rental?.total_amount ?? 0)
   const balance = Number(rental?.computed_balance ?? Math.max(0, total - paid))
   const lessorAddress = [company?.address, company?.city, company?.country].filter(Boolean).join(', ')
+  const creatorName = rental?.created_by_user?.full_name || ''
+  const representativeName = creatorName || company?.representative_name || ''
+  const representativeId = creatorName ? '' : company?.representative_id || ''
 
   const layout = createLayout(reference)
   const heading = (text) => layout.paragraph(text, { bold: true, gap: 2 })
@@ -361,10 +364,7 @@ export function buildRentalAgreementPdf(rental, company, currency = 'USD') {
   )
   layout.paragraph(blank(company?.name, 24), { bold: true })
   layout.paragraph(
-    `Represented by ${blank(company?.representative_name, 20)}   I.D No. ${blank(
-      company?.representative_id,
-      18,
-    )}`,
+    `Represented by ${blank(representativeName, 20)}   I.D No. ${blank(representativeId, 18)}`,
   )
   layout.paragraph('(The "Owner" and "Lessor")')
   layout.space(4)
@@ -383,6 +383,14 @@ export function buildRentalAgreementPdf(rental, company, currency = 'USD') {
   layout.row('1.3  Model', blank(car.model, 20))
   layout.row('1.4  Year', blank(car.year, 20))
   layout.row('1.5  Registration Number', blank(car.registration, 20))
+  layout.row(
+    '1.6  Comprehensive insurance from',
+    blank(car.insurance_valid_from ? formatDate(car.insurance_valid_from) : '', 20),
+  )
+  layout.row(
+    '1.7  Comprehensive insurance until',
+    blank(car.insurance_valid_to ? formatDate(car.insurance_valid_to) : '', 20),
+  )
   layout.space(7)
 
   heading('2. DISCLAIMER')

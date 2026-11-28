@@ -167,6 +167,8 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS maintenance_due_on date`)
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS maintenance_reminder_for date`)
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS license_reminder_for date`)
+        await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_from date`)
+        await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_to date`)
       })().catch((error) => {
         schemaReady = null
         throw error
@@ -366,6 +368,8 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
       license_valid_to: car.license_valid_to || null,
       license_renewed_at: car.license_renewed_at || null,
       license_reminder_for: car.license_reminder_for || null,
+      insurance_valid_from: car.insurance_valid_from || null,
+      insurance_valid_to: car.insurance_valid_to || null,
       maintenance_interval_days: car.maintenance_interval_days ?? null,
       maintenance_due_on: car.maintenance_due_on || null,
       maintenance_reminder_for: car.maintenance_reminder_for || null,
@@ -1291,13 +1295,15 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
         const car = await one(
           `INSERT INTO cars (id, company_id, make, model, year, registration, color, category,
                              daily_rate, daily_mileage_limit, status, photo_url, notes,
-                             ownership, owner_first_name, owner_last_name, company_share_percent,
-                             license_valid_from, license_valid_to,
-                             maintenance_interval_days, maintenance_due_on)
+                              ownership, owner_first_name, owner_last_name, company_share_percent,
+                              license_valid_from, license_valid_to,
+                              insurance_valid_from, insurance_valid_to,
+                              maintenance_interval_days, maintenance_due_on)
            VALUES (COALESCE($1::uuid, gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
-                   $14,$15,$16,$17,$18::date,$19::date,$20::int,
-                   CASE WHEN $20::int IS NULL THEN NULL ELSE current_date + $20::int END)
+                   $14,$15,$16,$17,$18::date,$19::date,$20::date,$21::date,$22::int,
+                   CASE WHEN $22::int IS NULL THEN NULL ELSE current_date + $22::int END)
            RETURNING *`,
+
           [
             input.id || null,
             input.company_id,
@@ -1318,6 +1324,8 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             subLease ? sharePercent(input.company_share_percent) : 100,
             input.license_valid_from || null,
             input.license_valid_to || null,
+            input.insurance_valid_from || null,
+            input.insurance_valid_to || null,
             maintenanceDays,
           ],
         )
@@ -1376,6 +1384,14 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
           patch.license_valid_to === undefined
             ? previous.license_valid_to || null
             : patch.license_valid_to || null
+        const insuranceFrom =
+          patch.insurance_valid_from === undefined
+            ? previous.insurance_valid_from || null
+            : patch.insurance_valid_from || null
+        const insuranceTo =
+          patch.insurance_valid_to === undefined
+            ? previous.insurance_valid_to || null
+            : patch.insurance_valid_to || null
         // Passing the existing value when the field was omitted keeps the
         // scheduled date; only a changed interval restarts the countdown.
         const maintenanceDays =
@@ -1400,19 +1416,22 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
              owner_first_name = $14,
              owner_last_name = $15,
              company_share_percent = $16,
-             license_valid_from = $17::date,
-             license_valid_to = $18::date,
-             license_reminder_for = CASE WHEN license_valid_to IS DISTINCT FROM $18::date
-                                         THEN NULL ELSE license_reminder_for END,
-             maintenance_interval_days = $19::int,
-             maintenance_due_on = CASE WHEN maintenance_interval_days IS DISTINCT FROM $19::int
-                                       THEN CASE WHEN $19::int IS NULL THEN NULL
-                                                 ELSE current_date + $19::int END
-                                       ELSE maintenance_due_on END,
-             maintenance_reminder_for = CASE WHEN maintenance_interval_days IS DISTINCT FROM $19::int
-                                             THEN NULL ELSE maintenance_reminder_for END,
-             updated_at = now()
-           WHERE id = $1 RETURNING *`,
+              license_valid_from = $17::date,
+              license_valid_to = $18::date,
+              license_reminder_for = CASE WHEN license_valid_to IS DISTINCT FROM $18::date
+                                          THEN NULL ELSE license_reminder_for END,
+              insurance_valid_from = $19::date,
+              insurance_valid_to = $20::date,
+              maintenance_interval_days = $21::int,
+              maintenance_due_on = CASE WHEN maintenance_interval_days IS DISTINCT FROM $21::int
+                                        THEN CASE WHEN $21::int IS NULL THEN NULL
+                                                  ELSE current_date + $21::int END
+                                        ELSE maintenance_due_on END,
+              maintenance_reminder_for = CASE WHEN maintenance_interval_days IS DISTINCT FROM $21::int
+                                              THEN NULL ELSE maintenance_reminder_for END,
+              updated_at = now()
+            WHERE id = $1 RETURNING *`,
+
           [
             id,
             patch.make ?? null,
@@ -1432,6 +1451,8 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
             share,
             validFrom,
             validTo,
+            insuranceFrom,
+            insuranceTo,
             maintenanceDays,
           ],
         )

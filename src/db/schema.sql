@@ -193,6 +193,8 @@ ALTER TABLE cars ADD COLUMN IF NOT EXISTS company_share_percent numeric(5,2) NOT
 ALTER TABLE cars ADD COLUMN IF NOT EXISTS license_valid_from    date;
 ALTER TABLE cars ADD COLUMN IF NOT EXISTS license_valid_to      date;
 ALTER TABLE cars ADD COLUMN IF NOT EXISTS license_renewed_at    timestamptz;
+ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_from   date;
+ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_to     date;
 
 DO $$ BEGIN
   ALTER TABLE cars ADD CONSTRAINT cars_ownership_check

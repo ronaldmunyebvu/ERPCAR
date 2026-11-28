@@ -71,6 +71,8 @@ const EMPTY_CAR = {
   company_share_percent: 100,
   license_valid_from: '',
   license_valid_to: '',
+  insurance_valid_from: '',
+  insurance_valid_to: '',
 }
 
 export default function FleetPage() {
@@ -189,6 +191,8 @@ export default function FleetPage() {
       { label: 'Status', value: (row) => row.status },
       { label: 'Licence from', value: (row) => row.license_valid_from || '' },
       { label: 'Licence to', value: (row) => row.license_valid_to || '' },
+      { label: 'Insurance from', value: (row) => row.insurance_valid_from || '' },
+      { label: 'Insurance to', value: (row) => row.insurance_valid_to || '' },
       { label: 'Maintenance due', value: (row) => row.maintenance_due_on || '' },
       { label: 'Current rental', value: (row) => row.current_rental?.reference || '' },
       { label: 'Notes', value: (row) => row.notes || '' },
@@ -482,6 +486,19 @@ function CarFormModal({ open, car, currency, busy, onClose, onSubmit }) {
     ) {
       found.license_valid_to = 'The expiry date must be after the start date.'
     }
+    if (values.insurance_valid_from && !values.insurance_valid_to) {
+      found.insurance_valid_to = 'Select the comprehensive insurance valid-until date.'
+    }
+    if (!values.insurance_valid_from && values.insurance_valid_to) {
+      found.insurance_valid_from = 'Select the comprehensive insurance valid-from date.'
+    }
+    if (
+      values.insurance_valid_from &&
+      values.insurance_valid_to &&
+      values.insurance_valid_to <= values.insurance_valid_from
+    ) {
+      found.insurance_valid_to = 'The valid-until date must be after the valid-from date.'
+    }
     setErrors(found)
     if (Object.keys(found).length === 0) onSubmit(values)
   }
@@ -675,6 +692,30 @@ function CarFormModal({ open, car, currency, busy, onClose, onSubmit }) {
             value={values.license_valid_to || ''}
             onChange={set('license_valid_to')}
             invalid={Boolean(errors.license_valid_to)}
+          />
+        </Field>
+        <Field
+          label="Comprehensive insurance valid from"
+          error={errors.insurance_valid_from}
+          hint="The first day of the current comprehensive insurance cover."
+        >
+          <Input
+            type="date"
+            value={values.insurance_valid_from || ''}
+            onChange={set('insurance_valid_from')}
+            invalid={Boolean(errors.insurance_valid_from)}
+          />
+        </Field>
+        <Field
+          label="Comprehensive insurance valid until"
+          error={errors.insurance_valid_to}
+          hint="The last day the comprehensive insurance cover is valid."
+        >
+          <Input
+            type="date"
+            value={values.insurance_valid_to || ''}
+            onChange={set('insurance_valid_to')}
+            invalid={Boolean(errors.insurance_valid_to)}
           />
         </Field>
         <Field

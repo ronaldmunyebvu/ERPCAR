@@ -180,6 +180,8 @@ function publicCar(car) {
     license_valid_to: null,
     license_renewed_at: null,
     license_reminder_for: null,
+    insurance_valid_from: null,
+    insurance_valid_to: null,
     maintenance_interval_days: null,
     maintenance_due_on: null,
     maintenance_reminder_for: null,
@@ -226,6 +228,15 @@ function applyLicenseDates(target, input) {
   }
   if (input.license_valid_to !== undefined) {
     target.license_valid_to = input.license_valid_to || null
+  }
+}
+
+function applyInsuranceDates(target, input) {
+  if (input.insurance_valid_from !== undefined) {
+    target.insurance_valid_from = input.insurance_valid_from || null
+  }
+  if (input.insurance_valid_to !== undefined) {
+    target.insurance_valid_to = input.insurance_valid_to || null
   }
 }
 
@@ -1148,6 +1159,8 @@ export function createMockRepository() {
           license_valid_to: null,
           license_renewed_at: null,
           license_reminder_for: null,
+          insurance_valid_from: null,
+          insurance_valid_to: null,
           maintenance_interval_days: null,
           maintenance_due_on: null,
           maintenance_reminder_for: null,
@@ -1156,6 +1169,7 @@ export function createMockRepository() {
         }
         applyOwnershipFields(car, input)
         applyLicenseDates(car, input)
+        applyInsuranceDates(car, input)
         applyMaintenanceSchedule(car, input)
         data.cars.push(car)
         logActivity(data, {
@@ -1185,6 +1199,7 @@ export function createMockRepository() {
         Object.assign(car, patch, { updated_at: new Date().toISOString() })
         applyOwnershipFields(car, patch)
         applyLicenseDates(car, patch)
+        applyInsuranceDates(car, patch)
         applyMaintenanceSchedule(car, patch, previousMaintenanceDays)
         if (car.license_valid_to !== previousLicenseTo) car.license_reminder_for = null
         if (patch.registration) car.registration = String(patch.registration).trim().toUpperCase()
