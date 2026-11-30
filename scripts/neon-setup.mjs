@@ -311,7 +311,7 @@ async function seed(sql) {
     counter += 1
     const car = cars[carIndex]
     const pickup = at(pickupDay, 9, 0)
-    const expected = at(returnDay, 18, 0)
+    const expected = at(returnDay, 9, 0)
     const days = daysBetween(pickup, expected)
     const rate = Number(car.daily_rate)
     const total = rate * days

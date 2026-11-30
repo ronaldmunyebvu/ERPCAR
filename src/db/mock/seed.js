@@ -28,6 +28,7 @@ export async function buildSeed() {
     members_edit_own_rentals: true,
     members_manage_fleet: false,
     password_reset_enabled: true,
+    representative_id: '',
     approval_status: 'approved',
     approved_at: addDays(now, -398).toISOString(),
     approved_by: 'superadmin@vnexus.test',
@@ -187,7 +188,7 @@ export async function buildSeed() {
   const rental = (carIndex, customerIndex, staffIndex, pickupDay, returnDay, extra = {}) => {
     counter += 1
     const pickup_at = at(pickupDay, 9, 0)
-    const expected_return_at = at(returnDay, 18, 0)
+    const expected_return_at = at(returnDay, 9, 0)
     const days = daysBetween(pickup_at, expected_return_at)
     const car = cars[carIndex]
     const total_amount = car.daily_rate * days

@@ -134,7 +134,13 @@ export function CustomerFields({
   )
 }
 
-export function CustomerFormModal({ open, onClose, onSubmit, title = 'Add customer' }) {
+export function CustomerFormModal({
+  open,
+  onClose,
+  onSubmit,
+  title = 'Add customer',
+  requireDocument = false,
+}) {
   const [values, setValues] = useState(EMPTY_CUSTOMER)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
@@ -149,7 +155,7 @@ export function CustomerFormModal({ open, onClose, onSubmit, title = 'Add custom
 
   const submit = async (event) => {
     event.preventDefault()
-    const found = validateCustomer(values, { requireDocument: true })
+    const found = validateCustomer(values, { requireDocument })
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
@@ -179,7 +185,7 @@ export function CustomerFormModal({ open, onClose, onSubmit, title = 'Add custom
           onChange={setValues}
           idPrefix="new-customer"
           customerId="new"
-          requireDocument
+          requireDocument={requireDocument}
         />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={close} disabled={busy}>

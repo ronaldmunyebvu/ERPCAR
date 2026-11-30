@@ -380,6 +380,7 @@ export function createMockRepository() {
             members_edit_own_rentals: true,
             members_manage_fleet: false,
             password_reset_enabled: true,
+            representative_id: '',
             approval_status: 'pending',
             approved_at: null,
             approved_by: null,

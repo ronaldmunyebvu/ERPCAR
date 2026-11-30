@@ -50,7 +50,6 @@ function defaultForm() {
   pickup.setMinutes(0, 0, 0)
   const expected = new Date(pickup)
   expected.setDate(expected.getDate() + 3)
-  expected.setHours(18, 0, 0, 0)
 
   return {
     car_id: '',
@@ -91,6 +90,7 @@ export default function RentalFormPage() {
   const [status, setStatus] = useState('active')
   const [pickupPhotos, setPickupPhotos] = useState([])
   const [paidTouched, setPaidTouched] = useState(false)
+  const [dailyRateTouched, setDailyRateTouched] = useState(false)
 
   const cars = useResource(
     () => repository.cars.list({ companyId, status: 'available' }),
@@ -151,10 +151,9 @@ export default function RentalFormPage() {
 
   // Auto-fill the daily rate from the chosen vehicle until the user edits it.
   useEffect(() => {
-    if (!isEdit && selectedCar && form.daily_rate === '') {
-      setForm((current) => ({ ...current, daily_rate: String(selectedCar.daily_rate) }))
-    }
-  }, [selectedCar, form.daily_rate, isEdit])
+    if (isEdit || dailyRateTouched || !selectedCar || form.daily_rate !== '') return
+    setForm((current) => ({ ...current, daily_rate: String(selectedCar.daily_rate) }))
+  }, [selectedCar, form.daily_rate, isEdit, dailyRateTouched])
 
   // Use the fleet's mileage allowance as the default for this booking.
   useEffect(() => {
@@ -194,6 +193,11 @@ export default function RentalFormPage() {
   const setAmountPaid = (event) => {
     setPaidTouched(true)
     setForm((current) => ({ ...current, amount_paid: event.target.value }))
+  }
+
+  const setDailyRate = (event) => {
+    setDailyRateTouched(true)
+    setForm((current) => ({ ...current, daily_rate: event.target.value }))
   }
 
   const payFullAmount = () => {
@@ -672,13 +676,22 @@ export default function RentalFormPage() {
             />
             <div className="space-y-4 p-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Daily rate" hint={`Default from the vehicle record.`}>
+                <Field
+                  label="Daily rate"
+                  error={errors.daily_rate}
+                  hint={
+                    dailyRateTouched
+                      ? 'Custom rate for this rental.'
+                      : 'Default from the vehicle record.'
+                  }
+                >
                   <Input
                     type="number"
                     min="0"
                     step="0.01"
                     value={form.daily_rate}
-                    onChange={set('daily_rate')}
+                    onChange={setDailyRate}
+                    invalid={Boolean(errors.daily_rate)}
                   />
                 </Field>
                 <Field label="Deposit / security amount" hint="Refunded on clean return.">
@@ -827,7 +840,10 @@ export default function RentalFormPage() {
                     invalid={Boolean(errors.expected_return_at)}
                   />
                 </Field>
-                <Field label="Rental days" hint="Calculated from the period above.">
+                <Field
+                  label="Rental days"
+                  hint="24-hour periods from pickup time; a partial period counts as a full day."
+                >
                   <Input type="number" value={days} readOnly disabled />
                 </Field>
               </dl>
@@ -936,6 +952,7 @@ export default function RentalFormPage() {
         onClose={() => setCustomerModalOpen(false)}
         onSubmit={createCustomer}
         title="Add customer"
+        requireDocument={false}
       />
     </>
   )

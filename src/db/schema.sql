@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS companies (
   members_edit_own_rentals    boolean NOT NULL DEFAULT true,
   members_manage_fleet       boolean NOT NULL DEFAULT false,
   password_reset_enabled boolean NOT NULL DEFAULT true,
+  representative_id     text,
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()
 );
@@ -66,6 +67,7 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS rejected_at timestamptz;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS rejection_reason text;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS platform_notes text;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo_key text;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS representative_id text;
 
 -- Commercial terms captured when the company registers. The super admin
 -- dashboard records payments against these amounts.

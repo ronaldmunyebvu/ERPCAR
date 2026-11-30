@@ -171,6 +171,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS insurance_valid_to date`)
         await rows(`ALTER TABLE cars ADD COLUMN IF NOT EXISTS photo_key text`)
         await rows(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo_key text`)
+        await rows(`ALTER TABLE companies ADD COLUMN IF NOT EXISTS representative_id text`)
         await rows(`ALTER TABLE customers ADD COLUMN IF NOT EXISTS id_document_key text`)
         await rows(`ALTER TABLE rental_photos ADD COLUMN IF NOT EXISTS object_key text`)
         await rows(`ALTER TABLE rental_photos ALTER COLUMN data_url DROP NOT NULL`)
@@ -1198,6 +1199,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
              members_manage_fleet = COALESCE($13, members_manage_fleet),
               password_reset_enabled = COALESCE($14, password_reset_enabled),
               logo_key = COALESCE($15, logo_key),
+              representative_id = COALESCE($16, representative_id),
               updated_at = now()
            WHERE id = $1 RETURNING *`,
           [
@@ -1216,6 +1218,7 @@ export async function createNeonRepository(connectionString, sql, mail = null) {
              patch.members_manage_fleet ?? null,
              patch.password_reset_enabled ?? null,
              patch.logo_key ?? null,
+             patch.representative_id ?? null,
            ],
         )
         await logActivity({

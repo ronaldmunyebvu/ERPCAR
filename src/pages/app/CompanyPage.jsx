@@ -64,6 +64,7 @@ export default function CompanyPage() {
     members_edit_own_rentals: Boolean(company?.members_edit_own_rentals),
     members_manage_fleet: Boolean(company?.members_manage_fleet),
     password_reset_enabled: Boolean(company?.password_reset_enabled),
+    representative_id: company?.representative_id || '',
   }))
   const [initial, setInitial] = useState(values)
 
@@ -152,6 +153,16 @@ export default function CompanyPage() {
               </Field>
               <Field label="Country">
                 <Input value={values.country} onChange={set('country')} />
+              </Field>
+              <Field
+                label="Agreement I.D number"
+                hint="Printed as I.D No. after Represented by on rental agreements."
+              >
+                <Input
+                  value={values.representative_id}
+                  onChange={set('representative_id')}
+                  placeholder="e.g. 63-0712345 A"
+                />
               </Field>
               <ImageUploadField
                 label="Brand logo"

@@ -143,7 +143,7 @@ export function addMonths(value, amount) {
   return copy
 }
 
-/** Whole days from `from` to `to`, rounded up for partial days. */
+/** 24-hour periods from `from` to `to`; a partial period counts as a full day. */
 export function daysBetween(from, to) {
   const start = toDate(from)
   const end = toDate(to)

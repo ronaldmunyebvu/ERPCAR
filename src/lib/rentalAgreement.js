@@ -64,6 +64,10 @@ const ASCII_REPLACEMENTS = {
   '\u00A5': 'JPY ',
 }
 
+export function hasAgreementRepresentativeId(company) {
+  return String(company?.representative_id ?? '').trim().length > 0
+}
+
 function pdfText(value) {
   return String(value ?? '')
     .replace(/[\u2018\u2019\u201C\u201D\u2013\u2014\u2022\u00B7\u00D7\u20AC\u00A3\u20A6\u20B5\u00A5]/g, (char) =>
@@ -349,7 +353,7 @@ export function buildRentalAgreementPdf(rental, company, currency = 'USD') {
   const lessorAddress = [company?.address, company?.city, company?.country].filter(Boolean).join(', ')
   const creatorName = rental?.created_by_user?.full_name || ''
   const representativeName = creatorName || company?.representative_name || ''
-  const representativeId = creatorName ? '' : company?.representative_id || ''
+  const representativeId = company?.representative_id || ''
 
   const layout = createLayout(reference)
   const heading = (text) => layout.paragraph(text, { bold: true, gap: 2 })

@@ -70,7 +70,13 @@ import {
   fuelLevelLabel,
   titleCase,
 } from '@/lib/utils'
-import { downloadRentalAgreement, printRentalAgreement } from '@/lib/rentalAgreement'
+import {
+  downloadRentalAgreement,
+  hasAgreementRepresentativeId,
+  printRentalAgreement,
+} from '@/lib/rentalAgreement'
+
+const AGREEMENT_ID_REMINDER = 'please set your ID number which will be used in the aggreement pdf'
 
 export default function RentalDetailPage() {
   const { id } = useParams()
@@ -85,6 +91,7 @@ export default function RentalDetailPage() {
   const companyId = company?.id
   const currency = company?.currency || 'USD'
   const money = (value) => formatMoney(value, currency)
+  const agreementIdMissing = isAdmin && !hasAgreementRepresentativeId(company)
 
   const [agreementOpen, setAgreementOpen] = useState(Boolean(location.state?.agreement))
   const [returnOpen, setReturnOpen] = useState(searchParams.get('action') === 'return')
@@ -95,16 +102,24 @@ export default function RentalDetailPage() {
   const [busy, setBusy] = useState(false)
   const [viewerPhoto, setViewerPhoto] = useState(null)
 
+  useEffect(() => {
+    if (agreementOpen && agreementIdMissing) {
+      toast.error(AGREEMENT_ID_REMINDER)
+    }
+  }, [agreementOpen, agreementIdMissing, toast])
+
   const closeAgreement = () => {
     setAgreementOpen(false)
     navigate(location.pathname, { replace: true, state: null })
   }
 
   const handleDownloadAgreement = () => {
+    if (agreementIdMissing) toast.error(AGREEMENT_ID_REMINDER)
     downloadRentalAgreement(data, company, currency)
   }
 
   const handlePrintAgreement = () => {
+    if (agreementIdMissing) toast.error(AGREEMENT_ID_REMINDER)
     if (!printRentalAgreement(data, company, currency)) {
       toast.error('The agreement could not be opened. Allow pop-ups and try again.')
     }
@@ -1208,9 +1223,9 @@ function ReturnModal({ open, onClose, rental, currency, pickupPhotos = [], onSub
 
 function ExtendModal({ open, onClose, rental, currency, onSubmit }) {
   const dueTime = useMemo(() => {
-    const value = toDateTimeInput(rental.expected_return_at)
+    const value = toDateTimeInput(rental.pickup_at || rental.expected_return_at)
     return value.includes('T') ? value.slice(11) : '18:00'
-  }, [rental.expected_return_at])
+  }, [rental.pickup_at, rental.expected_return_at])
 
   const defaultDate = useMemo(() => {
     const due = toDate(rental.expected_return_at)
