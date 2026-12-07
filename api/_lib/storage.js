@@ -11,6 +11,13 @@ const CONTENT_TYPES = {
   'image/jpg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/tiff': 'tiff',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'image/avif': 'avif',
+  'application/pdf': 'pdf',
 }
 
 let client = null
@@ -57,7 +64,7 @@ function bucketName() {
 
 function extensionFor(contentType) {
   const extension = CONTENT_TYPES[String(contentType || '').toLowerCase()]
-  if (!extension) throw new Error('Only JPEG, PNG and WebP images can be uploaded.')
+  if (!extension) throw new Error('This file type cannot be uploaded. Use an image or PDF.')
   return extension
 }
 
@@ -112,7 +119,9 @@ export async function assertObjectKey(key, companyId, options = {}) {
   const ownedBySession = ownerCompany === companyId && UUID.test(ownerCompany)
   if (!setupLogo && !ownedBySession) throw new Error('Invalid image key.')
   validateTarget(kind, id)
-  if (!/^[a-z0-9-]+\.(jpg|png|webp)$/i.test(file)) throw new Error('Invalid image key.')
+  if (!/^[a-z0-9-]+\.(jpg|jpeg|png|webp|gif|bmp|tiff|heic|heif|avif|pdf)$/i.test(file)) {
+    throw new Error('Invalid image key.')
+  }
   if (options.kind && options.kind !== kind) throw new Error('Invalid image key.')
   if (options.id && id !== options.id) throw new Error('Invalid image key.')
   if (!setupLogo && kind !== 'companies' && id !== 'new') {

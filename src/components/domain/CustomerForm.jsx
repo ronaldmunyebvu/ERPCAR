@@ -23,7 +23,7 @@ export function validateCustomer(values, { requireDocument = false } = {}) {
     errors.phone = 'Provide at least a phone number or an email address.'
   }
   if (requireDocument && !values.id_document_key && !values.id_document_preview_url) {
-    errors.id_document = 'Upload a photo of the ID or driver’s licence.'
+    errors.id_document = 'Upload a photo, scan or PDF of the ID or driver’s licence.'
   }
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
     errors.email = 'Enter a valid email address.'
@@ -93,8 +93,9 @@ export function CustomerFields({
       </Field>
       <ImageUploadField
         label="ID / driver's licence photo"
-        hint="Upload a clear photo of an ID document or driver's licence."
+        hint="Upload a clear photo, scanned copy or PDF of an ID document or driver's licence."
         required={requireDocument}
+        allowDocuments
         photo={{
           object_key: values.id_document_key,
           preview_url: values.id_document_preview_url,

@@ -6,6 +6,9 @@ import { isLiveMode } from '@/db'
 import { prepareImageUpload } from '@/lib/imageUpload'
 import { uploadPhotoBlob } from '@/lib/storage'
 
+const DOCUMENT_ACCEPT =
+  'image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif,.avif'
+
 export function ImageUploadField({
   label,
   hint,
@@ -16,6 +19,7 @@ export function ImageUploadField({
   kind,
   id = 'new',
   className,
+  allowDocuments = false,
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -27,7 +31,7 @@ export function ImageUploadField({
     setBusy(true)
     setError(null)
     try {
-      const prepared = await prepareImageUpload(file)
+      const prepared = await prepareImageUpload(file, { allowDocuments })
       if (!isLiveMode()) {
         onPhotoChange?.({ object_key: '', preview_url: prepared.dataUrl })
         return
@@ -63,8 +67,8 @@ export function ImageUploadField({
         />
         <input
           type="file"
-          accept="image/*"
-          capture="environment"
+          accept={allowDocuments ? DOCUMENT_ACCEPT : 'image/*'}
+          {...(allowDocuments ? {} : { capture: 'environment' })}
           disabled={busy}
           onChange={upload}
           className="text-xs text-ink-600"
